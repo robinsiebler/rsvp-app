@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RSVP</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 480px; margin: 40px auto; padding: 0 20px; color: #222; }
+  h1 { font-size: 1.4rem; }
+  .details { background: #f4f6f8; border-radius: 8px; padding: 16px; margin-bottom: 20px; }
+  .details p { margin: 4px 0; }
+  .details ul, .details ol { margin: 4px 0; padding-left: 22px; }
+  .details a { color: #4a90d9; }
+  fieldset { border: none; padding: 0; margin: 0 0 16px 0; }
+  label { display: block; margin-bottom: 8px; cursor: pointer; }
+  input[type="number"], textarea { width: 100%; padding: 8px; box-sizing: border-box; margin-top: 4px; font-family: inherit; }
+  button { background: #4a90d9; color: #fff; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; font-size: 1rem; }
+  #message { margin-top: 16px; font-weight: bold; }
+  .error { color: #c0392b; }
+  .success { color: #27ae60; }
+</style>
+</head>
+<body>
+  <div id="app">Loading...</div>
+
+  <script>
+    const token = window.location.pathname.split('/').pop();
+
+    const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+    // Formats a "YYYY-MM-DD HH:MM:SS" wall-clock string exactly as stored,
+    // with no timezone conversion — see lib/mailer.js for why.
+    function formatEventDate(raw) {
+      if (!raw) return '';
+      const [datePart, timePart] = String(raw).replace('T', ' ').split(' ');
+      const [year, month, day] = datePart.split('-').map(Number);
+      const weekday = WEEKDAY_NAMES[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
+      let out = `${weekday}, ${MONTH_NAMES[month - 1]} ${day}, ${year}`;
+      if (timePart) {
+        const [hour, minute] = timePart.split(':').map(Number);
+        const period = hour >= 12 ? 'PM' : 'AM';
+        const hour12 = hour % 12 === 0 ? 12 : hour % 12;
+        out += ` at ${hour12}:${String(minute).padStart(2, '0')} ${period}`;
+      }
+      return out;
+    }
+
+    async function loadRsvp() {
+      const app = document.getElementById('app');
+      try {
+        const res = await fetch(`/api/rsvp/${token}`);
+        if (!res.ok) {
+          app.innerHTML = '<p class="error">This RSVP link is invalid or has expired.</p>';
+          return;
+        }
+        render(await res.json());
+      } catch (err) {
+        app.innerHTML = '<p class="error">Something went wrong loading this invite.</p>';
+      }
+    }
+
+    function render(data) {
+      const eventDate = formatEventDate(data.event_date);
+
+      document.getElementById('app').innerHTML = `
+        <h1>Hi ${data.name}, you're invited!</h1>
+        <div class="details">
+          <p><strong>${data.title}</strong></p>
+          <p>${eventDate}</p>
+          <p>${data.location || ''}</p>
+          <div class="description">${data.description || ''}</div>
+        </div>
+        <form id="rsvpForm">
+          <fieldset>
+            <label><input type="radio" name="status" value="yes" ${data.status === 'yes' ? 'checked' : ''}> I'll be there</label>
+            <label><input type="radio" name="status" value="maybe" ${data.status === 'maybe' ? 'checked' : ''}> Maybe</label>
+            <label><input type="radio" name="status" value="no" ${data.status === 'no' ? 'checked' : ''}> Can't make it</label>
+          </fieldset>
+          <label>Number of guests (besides you)
+            <input type="number" name="guest_count" min="0" value="${data.guest_count || 0}">
+          </label>
+          <label>Comments
+            <textarea name="comment" rows="3">${data.comment || ''}</textarea>
+          </label>
+          <button type="submit">Submit RSVP</button>
+        </form>
+        <div id="message"></div>
+      `;
+
+      document.getElementById('rsvpForm').addEventListener('submit', submitRsvp);
+    }
+
+    async function submitRsvp(e) {
+      e.preventDefault();
+      const form = e.target;
+      const status = form.status.value;
+      const guest_count = parseInt(form.guest_count.value, 10) || 0;
+      const comment = form.comment.value;
+      const messageEl = document.getElementById('message');
+
+      if (!status) {
+        messageEl.textContent = 'Please select whether you can attend.';
+        messageEl.className = 'error';
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/rsvp/${token}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status, guest_count, comment })
+        });
+        if (!res.ok) throw new Error();
+        messageEl.textContent = 'Thanks! Your RSVP has been recorded.';
+        messageEl.className = 'success';
+      } catch (err) {
+        messageEl.textContent = 'Something went wrong submitting your RSVP. Please try again.';
+        messageEl.className = 'error';
+      }
+    }
+
+    loadRsvp();
+  </script>
+</body>
+</html>

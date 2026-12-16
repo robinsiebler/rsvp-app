@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RSVP Admin</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 1100px; margin: 30px auto; padding: 0 20px; color: #222; }
+  h1 { font-size: 1.6rem; margin-bottom: 4px; }
+  h2 { font-size: 1.1rem; margin: 0 0 12px 0; }
+  .card { background: #f4f6f8; border-radius: 8px; padding: 18px; margin-bottom: 20px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .row > * { flex: 1; min-width: 160px; }
+  input, select, textarea { padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-family: inherit; font-size: 0.95rem; }
+  textarea { width: 100%; box-sizing: border-box; }
+  button { background: #4a90d9; color: #fff; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 0.95rem; }
+  button:hover { background: #3a7cc0; }
+  button.secondary { background: #888; }
+  button.accent { background: #2f9e7a; }
+  button.accent:hover { background: #268266; }
+  button:disabled { background: #b7c9dc; cursor: not-allowed; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #ddd; }
+  th { background: #eaeef1; }
+  .status { font-weight: bold; padding: 8px; border-radius: 4px; margin-top: 8px; display: none; }
+  .status.show { display: block; }
+  .status.success { background: #e3f6e8; color: #27ae60; }
+  .status.error { background: #fdecea; color: #c0392b; }
+  .status.warning { background: #fff3cd; color: #8a6100; }
+  #gate { max-width: 400px; margin: 100px auto; text-align: center; }
+  #dashboard { display: none; }
+  .checkbox-list { max-height: 200px; overflow-y: auto; background: #fff; border: 1px solid #ccc; border-radius: 4px; padding: 8px; }
+  .checkbox-list label { display: block; padding: 3px 0; font-weight: normal; cursor: pointer; }
+  .small-note { color: #777; font-size: 0.85rem; margin-top: 4px; }
+  .badge { display: inline-block; background: #dce8f6; color: #2c5a8c; border-radius: 12px; padding: 2px 8px; font-size: 0.8rem; margin: 2px 3px 2px 0; }
+  .summary-count { flex: 0 0 auto; display: inline-block; border-radius: 6px; padding: 6px 14px; font-size: 0.95rem; font-weight: bold; }
+  .summary-count.yes { background: #e3f6e8; color: #27ae60; }
+  .summary-count.no { background: #fdecea; color: #c0392b; }
+  .summary-count.maybe { background: #fff3cd; color: #8a6100; }
+  .summary-count.pending { background: #eaeef1; color: #555; }
+  .badge button { background: none; border: none; color: #2c5a8c; font-weight: bold; padding: 0 0 0 4px; cursor: pointer; font-size: 0.85rem; }
+  .row-group-add { display: flex; gap: 4px; margin-top: 4px; align-items: center; }
+  .row-group-add select { padding: 2px 4px; font-size: 0.8rem; }
+  .row-group-add button { padding: 2px 8px; font-size: 0.8rem; }
+  .badge-cancelled { display: inline-block; background: #fdecea; color: #c0392b; border-radius: 12px; padding: 2px 8px; font-size: 0.8rem; font-weight: bold; }
+  .cancel-panel { background: #fdecea; border: 1px solid #f1b5ae; border-radius: 6px; padding: 12px; margin-top: 10px; }
+  .cancel-panel textarea { width: 100%; box-sizing: border-box; margin-top: 6px; }
+  .toolbar { display: flex; gap: 4px; margin-bottom: 4px; flex-wrap: wrap; }
+  .toolbar button { background: #eee; color: #333; padding: 5px 10px; font-size: 0.85rem; border: 1px solid #ccc; min-width: 32px; }
+  .toolbar button:hover { background: #ddd; }
+  .toolbar button.active { background: #cfe0f2; border-color: #4a90d9; }
+  .toolbar .divider { width: 1px; background: #ccc; margin: 0 4px; }
+  #eventDescription { background: #fff; border: 1px solid #ccc; border-radius: 4px; padding: 10px 14px; min-height: 90px; font-size: 0.95rem; }
+  #eventDescription:focus { outline: 2px solid #4a90d9; outline-offset: -1px; }
+  #eventDescription p { margin: 4px 0; }
+  #eventDescription ul, #eventDescription ol { margin: 4px 0; padding-left: 22px; }
+  #eventDescription a { color: #4a90d9; }
+  #eventDescription:empty:before { content: attr(data-placeholder); color: #999; }
+</style>
+</head>
+<body>
+
+  <div id="gate">
+    <h1>RSVP Admin</h1>
+    <p>Enter your admin token to continue</p>
+    <input type="password" id="tokenInput" placeholder="Admin token" style="width:100%; box-sizing: border-box;">
+    <br><br>
+    <button onclick="saveToken()">Continue</button>
+  </div>
+
+  <div id="dashboard">
+    <h1>RSVP Admin</h1>
+    <p class="small-note">Logged in with saved admin token. <a href="#" onclick="logout(); return false;">Log out</a></p>
+
+    <!-- Groups -->
+    <div class="card">
+      <h2>Groups</h2>
+      <div class="row">
+        <input type="text" id="groupName" placeholder="Group name (e.g. Friends)">
+        <button onclick="createGroup()">Add Group</button>
+      </div>
+      <table id="groupsTable"><thead><tr><th>ID</th><th>Name</th></tr></thead><tbody></tbody></table>
+    </div>
+
+    <!-- Invitees -->
+    <div class="card">
+      <h2>Invitees</h2>
+      <div class="row">
+        <input type="text" id="inviteeName" placeholder="Name">
+        <input type="email" id="inviteeEmail" placeholder="Email">
+        <button id="inviteeSubmitBtn" onclick="createInvitee()">Add Invitee</button>
+      </div>
+      <p class="small-note">Groups (check any that apply):</p>
+      <div id="inviteeGroupChecks" class="checkbox-list" style="margin-bottom:10px;"></div>
+      <div id="inviteeEditBar" style="display:none;" class="row">
+        <span style="flex:0 0 100%;">Editing invitee — update the fields above, then:</span>
+        <button onclick="updateInvitee()">Save Changes</button>
+        <button class="secondary" onclick="cancelEditInvitee()">Cancel</button>
+      </div>
+      <p class="small-note">Adding a group above is optional — you can assign group membership later too.</p>
+      <table id="inviteesTable"><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Groups</th><th>Actions</th></tr></thead><tbody></tbody></table>
+    </div>
+
+    <!-- Events -->
+    <div class="card">
+      <h2>Events</h2>
+      <div class="row">
+        <input type="text" id="eventTitle" placeholder="Title" oninput="updateCreateEventButtonState()">
+        <input type="datetime-local" id="eventDate" oninput="updateCreateEventButtonState()">
+      </div>
+      <div class="row">
+        <input type="text" id="eventLocation" placeholder="Location" oninput="updateCreateEventButtonState()">
+      </div>
+      <div class="toolbar">
+        <button type="button" data-cmd="bold" onmousedown="event.preventDefault()" onclick="descCmd('bold')"><strong>B</strong></button>
+        <button type="button" data-cmd="italic" onmousedown="event.preventDefault()" onclick="descCmd('italic')"><em>I</em></button>
+        <button type="button" data-cmd="underline" onmousedown="event.preventDefault()" onclick="descCmd('underline')"><u>U</u></button>
+        <span class="divider"></span>
+        <button type="button" data-cmd="insertUnorderedList" onmousedown="event.preventDefault()" onclick="descCmd('insertUnorderedList')">&bull; List</button>
+        <button type="button" data-cmd="insertOrderedList" onmousedown="event.preventDefault()" onclick="descCmd('insertOrderedList')">1. List</button>
+        <span class="divider"></span>
+        <button type="button" data-cmd="justifyLeft" onmousedown="event.preventDefault()" onclick="descCmd('justifyLeft')" title="Align left">&#8676;</button>
+        <button type="button" data-cmd="justifyCenter" onmousedown="event.preventDefault()" onclick="descCmd('justifyCenter')" title="Align center">&#8646;</button>
+        <button type="button" data-cmd="justifyRight" onmousedown="event.preventDefault()" onclick="descCmd('justifyRight')" title="Align right">&#8677;</button>
+        <span class="divider"></span>
+        <button type="button" onmousedown="event.preventDefault()" onclick="descLink()">Link</button>
+        <button type="button" onmousedown="event.preventDefault()" onclick="descCmd('removeFormat')">Clear</button>
+      </div>
+      <div id="eventDescription" contenteditable="true" data-placeholder="Description — use the toolbar above to format" onkeyup="updateToolbarState()" onmouseup="updateToolbarState()" oninput="updateCreateEventButtonState()"></div>
+      <br>
+      <button id="createEventBtn" onclick="createNewEvent()" disabled>Create Event</button>
+      <div id="eventEditBar" style="display:none;" class="row">
+        <span style="flex:0 0 100%;">Editing event — update the fields above, then:</span>
+        <button onclick="updateEvent()">Save Changes</button>
+        <button class="secondary" onclick="cancelEditEvent()">Cancel</button>
+      </div>
+      <table id="eventsTable"><thead><tr><th>ID</th><th>Title</th><th>Date</th><th>Location</th><th>Actions</th></tr></thead><tbody></tbody></table>
+      <div id="cancelEventPanel" class="cancel-panel" style="display:none;">
+        <strong id="cancelEventLabel"></strong>
+        <p class="small-note" style="margin-top:6px;">This emails everyone who was invited to this event (whatever they'd RSVP'd so far) and marks the event Cancelled. It does not delete the event or its RSVP history.</p>
+        <textarea id="cancelEventMessage" rows="3" placeholder="Reason to include in the email (e.g. &quot;Due to the forecast, we're moving this to a later date — will follow up soon.&quot;)"></textarea>
+        <div class="row" style="margin-top:8px; flex-wrap: nowrap;">
+          <button id="confirmCancelEventBtn" onclick="confirmCancelEvent()" style="flex: 0 0 auto; white-space: nowrap;">Send Cancellation &amp; Cancel Event</button>
+          <button class="secondary" onclick="closeCancelEventPanel()" style="flex: 0 0 auto; white-space: nowrap;">Never mind</button>
+        </div>
+        <div id="cancelEventStatus" class="status"></div>
+      </div>
+    </div>
+
+    <!-- Send Invites -->
+    <div class="card">
+      <h2>Send Invites</h2>
+      <p class="small-note">If an address is invalid and gets rejected immediately, you'll see it listed below after sending. A mail server that accepts the message and bounces it later (mailbox full, temporary issue, etc.) will send that bounce notice to your own inbox as usual — that part isn't something this app can catch.</p>
+
+      <div class="row" style="align-items: center; flex-wrap: nowrap;">
+        <input type="email" id="testInviteEmail" placeholder="your-email@example.com" style="flex: 1; min-width: 0;">
+        <button id="sendTestInviteBtn" class="accent" onclick="sendTestInvite()" style="flex: 0 0 auto; white-space: nowrap;">Send Test Invite to Myself</button>
+      </div>
+      <p class="small-note">Sends the invite for the event selected below to just this address, so you can check content and appearance first. Doesn't touch any real invitee or count as a real invite.</p>
+      <div id="testInviteStatus" class="status"></div>
+      <hr style="border: none; border-top: 1px solid #ddd; margin: 16px 0;">
+
+      <div class="row">
+        <select id="inviteEventSelect"></select>
+        <select id="inviteModeSelect" onchange="toggleInviteMode()">
+          <option value="group">By group</option>
+          <option value="individual">Pick individuals</option>
+        </select>
+      </div>
+      <div id="inviteGroupMode" class="row">
+        <select id="inviteGroupSelect"></select>
+      </div>
+      <div id="inviteIndividualMode" class="checkbox-list" style="display:none;"></div>
+      <br>
+      <button id="sendInvitesBtn" onclick="sendInvites()">Send Invites</button>
+      <div id="inviteStatus" class="status"></div>
+    </div>
+
+    <!-- Send Reminders -->
+    <div class="card">
+      <h2>Send Reminders</h2>
+      <p class="small-note">Only emails people whose RSVP is still <strong>pending</strong> for the selected event. Anyone who already responded (yes/no/maybe) is skipped, and this reuses their original RSVP link — it doesn't generate a new one.</p>
+      <div class="row">
+        <select id="reminderEventSelect"></select>
+        <select id="reminderGroupSelect">
+          <option value="">Everyone still pending</option>
+        </select>
+      </div>
+      <button id="sendRemindersBtn" onclick="sendReminders()">Send Reminders</button>
+      <div id="reminderStatus" class="status"></div>
+    </div>
+
+    <!-- Daily Digest -->
+    <div class="card">
+      <h2>Daily Digest</h2>
+      <p class="small-note">Every day (at the hour set by <code>DIGEST_HOUR</code> in your .env, 8am by default), you'll automatically get one email summarizing Yes/No/Maybe/Pending counts for every active (not cancelled, upcoming) event. Nothing gets sent on days with no active events.</p>
+      <button id="sendDigestNowBtn" class="accent" onclick="sendDigestNow()">Send Digest Now</button>
+      <div id="digestStatus" class="status"></div>
+    </div>
+
+    <!-- Day-Before Reminders -->
+    <div class="card">
+      <h2>Day-Before Reminders</h2>
+      <p class="small-note">Every day (at the hour set by <code>DAY_BEFORE_REMINDER_HOUR</code> in your .env, 6pm by default), any event happening tomorrow automatically gets a "see you soon!" confirmation sent to everyone who RSVP'd Yes or Maybe. Each event only gets this once, even if you click below repeatedly.</p>
+      <button id="sendDayBeforeNowBtn" class="accent" onclick="checkDayBeforeRemindersNow()">Check &amp; Send Now</button>
+      <div id="dayBeforeStatus" class="status"></div>
+    </div>
+
+    <!-- RSVP Dashboard -->
+    <div class="card">
+      <h2>RSVP Responses</h2>
+      <div class="row">
+        <select id="rsvpEventSelect" onchange="loadRsvps()"></select>
+      </div>
+      <div id="rsvpSummary" class="row" style="gap: 8px; margin-bottom: 14px;"></div>
+      <table id="rsvpTable">
+        <thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Guests</th><th>Comment</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+<script>
+  let TOKEN = localStorage.getItem('rsvp_admin_token') || '';
+
+  function saveToken() {
+    const val = document.getElementById('tokenInput').value.trim();
+    if (!val) return;
+    TOKEN = val;
+    localStorage.setItem('rsvp_admin_token', val);
+    showDashboard();
+  }
+
+  function logout() {
+    localStorage.removeItem('rsvp_admin_token');
+    TOKEN = '';
+    document.getElementById('gate').style.display = 'block';
+    document.getElementById('dashboard').style.display = 'none';
+  }
+
+  async function api(path, options = {}) {
+    const res = await fetch(`/api/admin${path}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-token': TOKEN,
+        ...(options.headers || {})
+      }
+    });
+    if (res.status === 401) {
+      alert('Admin token was rejected. Please log in again.');
+      logout();
+      throw new Error('Unauthorized');
+    }
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.error || `Request failed (${res.status})`);
+    }
+    return res.json();
+  }
+
+  // Batch sends (invite/reminder/cancellation) run in the background and
+  // are throttled to respect the mail provider's rate limit, so they can
+  // take several minutes for a large list. This polls the send_log row
+  // every few seconds and updates statusEl with live progress until it's
+  // done, rather than blocking on one long-running request.
+  function pollSendLog(sendLogId, statusEl, describeNoun) {
+    statusEl.className = 'status show warning';
+    statusEl.textContent = `Sending ${describeNoun}... (0 so far)`;
+
+    const interval = setInterval(async () => {
+      let log;
+      try {
+        log = await api(`/send-log/${sendLogId}`);
+      } catch (err) {
+        clearInterval(interval);
+        statusEl.textContent = `Lost track of send progress: ${err.message}`;
+        statusEl.className = 'status show error';
+        return;
+      }
+
+      const progress = `${log.succeeded + log.failed}/${log.total}`;
+      if (log.status === 'in_progress') {
+        statusEl.textContent = `Sending ${describeNoun}... (${progress} so far, this can take a while — your mail provider rate-limits how fast we can send)`;
+        return;
+      }
+
+      clearInterval(interval);
+      let msg = `Done — sent ${log.succeeded} ${describeNoun}.`;
+      if (log.failed > 0) {
+        msg += ` ${log.failed} failed: ` + log.failures.map(f => `${f.email || 'unknown'} (${f.error})`).join('; ') + '.';
+        statusEl.className = 'status show warning';
+      } else {
+        statusEl.className = 'status show success';
+      }
+      statusEl.textContent = msg;
+      loadEvents();
+      if (document.getElementById('rsvpEventSelect').value) loadRsvps();
+    }, 4000);
+  }
+
+  async function showDashboard() {
+    document.getElementById('gate').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+    await loadGroups();
+    await loadInvitees();
+    loadEvents();
+  }
+
+  // ---------- Groups ----------
+  let allGroups = [];
+
+  async function loadGroups() {
+    allGroups = await api('/groups');
+    const tbody = document.querySelector('#groupsTable tbody');
+    tbody.innerHTML = allGroups.map(g => `<tr><td>${g.id}</td><td>${g.name}</td></tr>`).join('');
+
+    const checksContainer = document.getElementById('inviteeGroupChecks');
+    checksContainer.innerHTML = allGroups.length
+      ? allGroups.map(g => `<label><input type="checkbox" value="${g.id}"> ${g.name}</label>`).join('')
+      : '<span class="small-note">No groups yet — create one above first, or add this person to a group later.</span>';
+
+    const inviteGroupSelect = document.getElementById('inviteGroupSelect');
+    inviteGroupSelect.innerHTML = allGroups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+
+    const reminderGroupSelect = document.getElementById('reminderGroupSelect');
+    reminderGroupSelect.innerHTML = '<option value="">Everyone still pending</option>' +
+      allGroups.map(g => `<option value="${g.id}">Just "${g.name}" (still pending)</option>`).join('');
+
+    // Groups table can change independently of the invitees table (e.g. a
+    // new group was just created) — refresh the per-row "add to group"
+    // dropdowns too, if invitees are already loaded.
+    if (allInvitees.length) renderInviteesTable();
+  }
+
+  async function createGroup() {
+    const name = document.getElementById('groupName').value.trim();
+    if (!name) return;
+    try {
+      await api('/groups', { method: 'POST', body: JSON.stringify({ name }) });
+      document.getElementById('groupName').value = '';
+      loadGroups();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  // ---------- Invitees ----------
+  let allInvitees = [];
+  let editingInviteeId = null;
+
+  async function loadInvitees() {
+    allInvitees = await api('/invitees');
+    renderInviteesTable();
+  }
+
+  function renderInviteesTable() {
+    const tbody = document.querySelector('#inviteesTable tbody');
+    tbody.innerHTML = allInvitees.map(i => {
+      const currentGroupIds = i.groups.map(g => g.id);
+      const badges = i.groups.map(g => `
+        <span class="badge">${g.name}
+          <button onclick="removeInviteeFromGroup(${i.id}, ${g.id})" title="Remove from ${g.name}">&times;</button>
+        </span>
+      `).join('') || '<span class="small-note">No groups</span>';
+
+      const remainingGroups = allGroups.filter(g => !currentGroupIds.includes(g.id));
+      const addControl = remainingGroups.length
+        ? `
+          <div class="row-group-add">
+            <select id="groupAddSelect-${i.id}">
+              ${remainingGroups.map(g => `<option value="${g.id}">${g.name}</option>`).join('')}
+            </select>
+            <button onclick="addInviteeToGroup(${i.id})">+ Add</button>
+          </div>
+        `
+        : '';
+
+      return `
+        <tr>
+          <td>${i.id}</td>
+          <td>${i.name}</td>
+          <td>${i.email}</td>
+          <td>${badges}${addControl}</td>
+          <td>
+            <button class="secondary" onclick="startEditInvitee(${i.id})">Edit</button>
+            <button class="secondary" onclick="deleteInvitee(${i.id})">Delete</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+    renderIndividualCheckboxes();
+  }
+
+  async function addInviteeToGroup(inviteeId) {
+    const select = document.getElementById(`groupAddSelect-${inviteeId}`);
+    const groupId = select.value;
+    if (!groupId) return;
+    try {
+      await api(`/invitees/${inviteeId}/groups`, { method: 'POST', body: JSON.stringify({ groupId }) });
+      loadInvitees();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function removeInviteeFromGroup(inviteeId, groupId) {
+    try {
+      await api(`/invitees/${inviteeId}/groups/${groupId}`, { method: 'DELETE' });
+      loadInvitees();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function createInvitee() {
+    const name = document.getElementById('inviteeName').value.trim();
+    const email = document.getElementById('inviteeEmail').value.trim();
+    const groupIds = [...document.querySelectorAll('#inviteeGroupChecks input:checked')].map(c => c.value);
+    if (!name || !email) return alert('Name and email are required');
+    try {
+      const invitee = await api('/invitees', { method: 'POST', body: JSON.stringify({ name, email }) });
+      for (const groupId of groupIds) {
+        await api(`/invitees/${invitee.id}/groups`, { method: 'POST', body: JSON.stringify({ groupId }) });
+      }
+      document.getElementById('inviteeName').value = '';
+      document.getElementById('inviteeEmail').value = '';
+      document.querySelectorAll('#inviteeGroupChecks input:checked').forEach(c => { c.checked = false; });
+      loadInvitees();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  function startEditInvitee(id) {
+    const invitee = allInvitees.find(i => i.id === id);
+    if (!invitee) return;
+    editingInviteeId = id;
+    document.getElementById('inviteeName').value = invitee.name;
+    document.getElementById('inviteeEmail').value = invitee.email;
+    document.getElementById('inviteeSubmitBtn').style.display = 'none';
+    document.getElementById('inviteeEditBar').style.display = 'flex';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function cancelEditInvitee() {
+    editingInviteeId = null;
+    document.getElementById('inviteeName').value = '';
+    document.getElementById('inviteeEmail').value = '';
+    document.getElementById('inviteeSubmitBtn').style.display = 'inline-block';
+    document.getElementById('inviteeEditBar').style.display = 'none';
+  }
+
+  async function updateInvitee() {
+    const name = document.getElementById('inviteeName').value.trim();
+    const email = document.getElementById('inviteeEmail').value.trim();
+    if (!name || !email) return alert('Name and email are required');
+    try {
+      await api(`/invitees/${editingInviteeId}`, { method: 'PATCH', body: JSON.stringify({ name, email }) });
+      cancelEditInvitee();
+      loadInvitees();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function deleteInvitee(id) {
+    const invitee = allInvitees.find(i => i.id === id);
+    const label = invitee ? `${invitee.name} (${invitee.email})` : `invitee #${id}`;
+    if (!confirm(`Remove ${label}? This also deletes their RSVP history and group memberships. This cannot be undone.`)) {
+      return;
+    }
+    try {
+      await api(`/invitees/${id}`, { method: 'DELETE' });
+      if (editingInviteeId === id) cancelEditInvitee();
+      loadInvitees();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  function renderIndividualCheckboxes() {
+    const container = document.getElementById('inviteIndividualMode');
+    container.innerHTML = allInvitees.map(i =>
+      `<label><input type="checkbox" value="${i.id}"> ${i.name} (${i.email})</label>`
+    ).join('');
+  }
+
+  // ---------- Events ----------
+  let allEvents = [];
+  let editingEventId = null;
+
+  const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+  // Formats a "YYYY-MM-DD HH:MM:SS" wall-clock string exactly as stored,
+  // with no timezone conversion — see lib/mailer.js for why.
+  function formatEventDate(raw, dateOnly = false) {
+    if (!raw) return '';
+    const [datePart, timePart] = String(raw).replace('T', ' ').split(' ');
+    const [year, month, day] = datePart.split('-').map(Number);
+    if (dateOnly) return `${MONTH_NAMES[month - 1]} ${day}, ${year}`;
+    const weekday = WEEKDAY_NAMES[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
+    let out = `${weekday}, ${MONTH_NAMES[month - 1]} ${day}, ${year}`;
+    if (timePart) {
+      const [hour, minute] = timePart.split(':').map(Number);
+      const period = hour >= 12 ? 'PM' : 'AM';
+      const hour12 = hour % 12 === 0 ? 12 : hour % 12;
+      out += ` at ${hour12}:${String(minute).padStart(2, '0')} ${period}`;
+    }
+    return out;
+  }
+
+  // Converts a stored "YYYY-MM-DD HH:MM:SS" string into the format
+  // <input type="datetime-local"> expects ("YYYY-MM-DDTHH:MM"), again with
+  // no timezone math — just reshaping the same digits.
+  function toDatetimeLocalValue(raw) {
+    if (!raw) return '';
+    const [datePart, timePart] = String(raw).replace('T', ' ').split(' ');
+    const [hh, mm] = timePart.split(':');
+    return `${datePart}T${hh}:${mm}`;
+  }
+
+  async function loadEvents() {
+    allEvents = await api('/events');
+    renderEventsTable();
+
+    const options = allEvents.map(e => `<option value="${e.id}">${e.title} — ${formatEventDate(e.event_date, true)}</option>`).join('');
+    document.getElementById('inviteEventSelect').innerHTML = options;
+    document.getElementById('rsvpEventSelect').innerHTML = options;
+    document.getElementById('reminderEventSelect').innerHTML = options;
+    if (allEvents.length) loadRsvps();
+  }
+
+  function renderEventsTable() {
+    const tbody = document.querySelector('#eventsTable tbody');
+    tbody.innerHTML = allEvents.map(e => `
+      <tr>
+        <td>${e.id}</td>
+        <td>${e.title}${e.cancelled_at ? ' <span class="badge-cancelled">Cancelled</span>' : ''}</td>
+        <td>${formatEventDate(e.event_date)}</td>
+        <td>${e.location || ''}</td>
+        <td>
+          <button class="secondary" onclick="startEditEvent(${e.id})">Edit</button>
+          ${e.cancelled_at ? '' : `<button class="secondary" onclick="openCancelEventPanel(${e.id})">Cancel</button>`}
+          <button class="secondary" onclick="deleteEvent(${e.id})">Delete</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function descriptionIsEmpty() {
+    return document.getElementById('eventDescription').textContent.trim().length === 0;
+  }
+
+  function updateCreateEventButtonState() {
+    const title = document.getElementById('eventTitle').value.trim();
+    const date = document.getElementById('eventDate').value;
+    const location = document.getElementById('eventLocation').value.trim();
+    document.getElementById('createEventBtn').disabled = !(title && date && location && !descriptionIsEmpty());
+  }
+
+  function readEventForm() {
+    return {
+      title: document.getElementById('eventTitle').value.trim(),
+      event_date: document.getElementById('eventDate').value,
+      location: document.getElementById('eventLocation').value.trim(),
+      description: descriptionIsEmpty() ? '' : document.getElementById('eventDescription').innerHTML.trim()
+    };
+  }
+
+  function resetEventForm() {
+    document.getElementById('eventTitle').value = '';
+    document.getElementById('eventDate').value = '';
+    document.getElementById('eventLocation').value = '';
+    document.getElementById('eventDescription').innerHTML = '';
+    updateCreateEventButtonState();
+  }
+
+  async function createNewEvent() {
+    const { title, event_date, location, description } = readEventForm();
+    if (!title || !event_date || !location || !description) return alert('Title, date, location, and description are all required');
+    try {
+      await api('/events', { method: 'POST', body: JSON.stringify({ title, event_date, location, description }) });
+      resetEventForm();
+      loadEvents();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  function startEditEvent(id) {
+    const event = allEvents.find(e => e.id === id);
+    if (!event) return;
+    editingEventId = id;
+    document.getElementById('eventTitle').value = event.title;
+    document.getElementById('eventDate').value = toDatetimeLocalValue(event.event_date);
+    document.getElementById('eventLocation').value = event.location || '';
+    document.getElementById('eventDescription').innerHTML = event.description || '';
+    document.getElementById('createEventBtn').style.display = 'none';
+    document.getElementById('eventEditBar').style.display = 'flex';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function cancelEditEvent() {
+    editingEventId = null;
+    resetEventForm();
+    document.getElementById('createEventBtn').style.display = 'inline-block';
+    document.getElementById('eventEditBar').style.display = 'none';
+  }
+
+  async function updateEvent() {
+    const { title, event_date, location, description } = readEventForm();
+    if (!title || !event_date || !location || !description) return alert('Title, date, location, and description are all required');
+    try {
+      await api(`/events/${editingEventId}`, { method: 'PATCH', body: JSON.stringify({ title, event_date, location, description }) });
+      cancelEditEvent();
+      loadEvents();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function deleteEvent(id) {
+    const event = allEvents.find(e => e.id === id);
+    const label = event ? `"${event.title}" (${formatEventDate(event.event_date, true)})` : `event #${id}`;
+    if (!confirm(`Delete ${label}? This also deletes every RSVP response for this event. Invitees themselves and their groups are not affected. This cannot be undone.`)) {
+      return;
+    }
+    try {
+      await api(`/events/${id}`, { method: 'DELETE' });
+      if (editingEventId === id) cancelEditEvent();
+      loadEvents();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  // ---------- Cancel event ----------
+  let cancellingEventId = null;
+
+  function openCancelEventPanel(id) {
+    const event = allEvents.find(e => e.id === id);
+    if (!event) return;
+    cancellingEventId = id;
+    document.getElementById('cancelEventLabel').textContent = `Cancelling "${event.title}" (${formatEventDate(event.event_date, true)})`;
+    document.getElementById('cancelEventMessage').value = '';
+    document.getElementById('cancelEventStatus').className = 'status';
+    document.getElementById('cancelEventPanel').style.display = 'block';
+    document.getElementById('cancelEventPanel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function closeCancelEventPanel() {
+    cancellingEventId = null;
+    document.getElementById('cancelEventPanel').style.display = 'none';
+  }
+
+  async function confirmCancelEvent() {
+    const message = document.getElementById('cancelEventMessage').value.trim();
+    const statusEl = document.getElementById('cancelEventStatus');
+    const btn = document.getElementById('confirmCancelEventBtn');
+    statusEl.className = 'status';
+
+    if (!message) return alert('Enter a reason to include in the cancellation email');
+
+    const event = allEvents.find(e => e.id === cancellingEventId);
+    const label = event ? `"${event.title}"` : 'this event';
+    if (!confirm(`This will email everyone invited to ${label} and mark it Cancelled. This can't be undone (though the event itself won't be deleted). Continue?`)) {
+      return;
+    }
+
+    btn.disabled = true;
+    try {
+      const result = await api(`/events/${cancellingEventId}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ message })
+      });
+      loadEvents();
+      if (result.total === 0) {
+        statusEl.textContent = 'Event marked Cancelled — nobody had been invited yet, so no email was needed.';
+        statusEl.classList.add('show', 'success');
+        setTimeout(closeCancelEventPanel, 1500);
+      } else {
+        statusEl.textContent = 'Event marked Cancelled — sending notification emails now.';
+        statusEl.classList.add('show', 'warning');
+        pollSendLog(result.sendLogId, statusEl, 'cancellation notice(s)');
+      }
+    } catch (err) {
+      statusEl.textContent = err.message;
+      statusEl.classList.add('show', 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ---------- Description formatting toolbar (rich text) ----------
+  function descCmd(command) {
+    document.getElementById('eventDescription').focus();
+    document.execCommand(command, false, null);
+    updateToolbarState();
+  }
+
+  function descLink() {
+    const editor = document.getElementById('eventDescription');
+    editor.focus();
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed) {
+      alert('Select some text first, then click Link.');
+      return;
+    }
+    const url = prompt('Link URL (must start with http:// or https://):', 'https://');
+    if (!url) return;
+    if (!/^https?:\/\//.test(url)) {
+      alert('Link must start with http:// or https:// or it will be removed when saved.');
+      return;
+    }
+    document.execCommand('createLink', false, url);
+    updateToolbarState();
+  }
+
+  // Reflects which formatting is active at the cursor position on the toolbar buttons
+  function updateToolbarState() {
+    ['bold', 'italic', 'underline', 'insertUnorderedList', 'insertOrderedList', 'justifyLeft', 'justifyCenter', 'justifyRight']
+      .forEach((cmd) => {
+        const btn = document.querySelector(`.toolbar button[data-cmd="${cmd}"]`);
+        if (!btn) return;
+        let isActive = false;
+        try { isActive = document.queryCommandState(cmd); } catch (e) { /* ignore */ }
+        btn.classList.toggle('active', isActive);
+      });
+  }
+
+  // Use <p> for new paragraphs instead of browser-default <div>, for cleaner
+  // HTML that renders consistently in the guest page and email clients.
+  document.execCommand('defaultParagraphSeparator', false, 'p');
+
+  // ---------- Send Invites ----------
+  async function sendTestInvite() {
+    const eventId = document.getElementById('inviteEventSelect').value;
+    const email = document.getElementById('testInviteEmail').value.trim();
+    const statusEl = document.getElementById('testInviteStatus');
+    const btn = document.getElementById('sendTestInviteBtn');
+    statusEl.className = 'status';
+
+    if (!eventId) return alert('Select an event first (below) so there\'s content to preview');
+    if (!email) return alert('Enter an email address to send the test to');
+
+    btn.disabled = true;
+    try {
+      await api(`/events/${eventId}/test-invite`, { method: 'POST', body: JSON.stringify({ email }) });
+      statusEl.textContent = `Test invite sent to ${email} — check your inbox.`;
+      statusEl.classList.add('show', 'success');
+    } catch (err) {
+      statusEl.textContent = err.message;
+      statusEl.classList.add('show', 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function toggleInviteMode() {
+    const mode = document.getElementById('inviteModeSelect').value;
+    document.getElementById('inviteGroupMode').style.display = mode === 'group' ? 'flex' : 'none';
+    document.getElementById('inviteIndividualMode').style.display = mode === 'individual' ? 'block' : 'none';
+  }
+
+  async function sendInvites() {
+    const eventId = document.getElementById('inviteEventSelect').value;
+    const mode = document.getElementById('inviteModeSelect').value;
+    const statusEl = document.getElementById('inviteStatus');
+    const btn = document.getElementById('sendInvitesBtn');
+    statusEl.className = 'status';
+
+    if (!eventId) return alert('Create/select an event first');
+
+    btn.disabled = true;
+    try {
+      let result;
+      if (mode === 'group') {
+        const groupId = document.getElementById('inviteGroupSelect').value;
+        result = await api(`/events/${eventId}/invite-group/${groupId}`, { method: 'POST' });
+      } else {
+        const checked = [...document.querySelectorAll('#inviteIndividualMode input:checked')].map(c => Number(c.value));
+        if (checked.length === 0) { btn.disabled = false; return alert('Select at least one invitee'); }
+        result = await api(`/events/${eventId}/invite`, { method: 'POST', body: JSON.stringify({ inviteeIds: checked }) });
+      }
+      if (result.sendLogId) {
+        pollSendLog(result.sendLogId, statusEl, 'invite(s)');
+      } else {
+        statusEl.textContent = 'Everyone in scope already had an invite — nothing new to send.';
+        statusEl.classList.add('show', 'success');
+      }
+    } catch (err) {
+      statusEl.textContent = err.message;
+      statusEl.classList.add('show', 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ---------- Send Reminders ----------
+  async function sendReminders() {
+    const eventId = document.getElementById('reminderEventSelect').value;
+    const groupId = document.getElementById('reminderGroupSelect').value;
+    const statusEl = document.getElementById('reminderStatus');
+    const btn = document.getElementById('sendRemindersBtn');
+    statusEl.className = 'status';
+
+    if (!eventId) return alert('Select an event first');
+
+    btn.disabled = true;
+    try {
+      const result = await api(`/events/${eventId}/remind`, {
+        method: 'POST',
+        body: JSON.stringify({ groupId: groupId || null })
+      });
+      if (result.total === 0) {
+        statusEl.textContent = 'Nobody left to remind — everyone in scope has already responded.';
+        statusEl.classList.add('show', 'success');
+      } else {
+        pollSendLog(result.sendLogId, statusEl, "reminder(s)");
+      }
+    } catch (err) {
+      statusEl.textContent = err.message;
+      statusEl.classList.add('show', 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ---------- Daily Digest ----------
+  async function sendDigestNow() {
+    const statusEl = document.getElementById('digestStatus');
+    const btn = document.getElementById('sendDigestNowBtn');
+    statusEl.className = 'status';
+    btn.disabled = true;
+    try {
+      const result = await api('/digest/send-now', { method: 'POST' });
+      statusEl.textContent = result.sent
+        ? `Sent — ${result.eventCount} active event(s) summarized, delivered to ${result.to}.`
+        : 'Nothing to send — there are no active (uncancelled, upcoming) events right now.';
+      statusEl.classList.add('show', result.sent ? 'success' : 'warning');
+    } catch (err) {
+      statusEl.textContent = err.message;
+      statusEl.classList.add('show', 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ---------- Day-Before Reminders ----------
+  // Usually there's at most one event happening "tomorrow", but this
+  // handles however many qualify, giving each its own progress line.
+  async function checkDayBeforeRemindersNow() {
+    const container = document.getElementById('dayBeforeStatus');
+    const btn = document.getElementById('sendDayBeforeNowBtn');
+    container.innerHTML = '';
+    container.className = '';
+    btn.disabled = true;
+    try {
+      const result = await api('/day-before-reminders/send-now', { method: 'POST' });
+      if (result.events.length === 0) {
+        container.className = 'status show success';
+        container.textContent = "No events happening tomorrow — nothing to check.";
+        return;
+      }
+      result.events.forEach(ev => {
+        const line = document.createElement('div');
+        line.style.marginBottom = '6px';
+        container.appendChild(line);
+        if (ev.total === 0) {
+          line.className = 'status show success';
+          line.textContent = `"${ev.title}": nobody RSVP'd Yes/Maybe yet, nothing to send.`;
+        } else {
+          pollSendLog(ev.sendLogId, line, `day-before reminder(s) for "${ev.title}"`);
+        }
+      });
+    } catch (err) {
+      container.className = 'status show error';
+      container.textContent = err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ---------- RSVP Dashboard ----------
+  async function loadRsvps() {
+    const eventId = document.getElementById('rsvpEventSelect').value;
+    if (!eventId) return;
+    const rows = await api(`/events/${eventId}/rsvps`);
+
+    const counts = { yes: 0, no: 0, maybe: 0, pending: 0 };
+    rows.forEach(r => { if (counts[r.status] !== undefined) counts[r.status]++; });
+
+    const summary = document.getElementById('rsvpSummary');
+    summary.innerHTML = `
+      <span class="summary-count yes">Yes: ${counts.yes}</span>
+      <span class="summary-count no">No: ${counts.no}</span>
+      <span class="summary-count maybe">Maybe: ${counts.maybe}</span>
+      <span class="summary-count pending">Pending: ${counts.pending}</span>
+    `;
+
+    const tbody = document.querySelector('#rsvpTable tbody');
+    tbody.innerHTML = rows.map(r => `
+      <tr>
+        <td>${r.name}</td>
+        <td>${r.email}</td>
+        <td>${r.status}</td>
+        <td>${r.guest_count}</td>
+        <td>${r.comment || ''}</td>
+      </tr>
+    `).join('');
+  }
+
+  // ---------- Init ----------
+  if (TOKEN) {
+    showDashboard();
+  }
+</script>
+</body>
+</html>

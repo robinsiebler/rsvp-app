@@ -1,0 +1,67 @@
+version: "3.8"
+
+services:
+  mariadb:
+    image: mariadb:11
+    container_name: rsvp-mariadb
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - rsvp-db-data:/var/lib/mysql
+    networks:
+      - rsvp-net
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin:latest
+    container_name: rsvp-phpmyadmin
+    restart: unless-stopped
+    environment:
+      PMA_HOST: mariadb
+      PMA_PORT: 3306
+      UPLOAD_LIMIT: 64M
+    ports:
+      - "8081:80"
+    depends_on:
+      - mariadb
+    networks:
+      - rsvp-net
+
+  rsvp-app:
+    image: rsvp-app:latest
+    container_name: rsvp-app
+    restart: unless-stopped
+    depends_on:
+      - mariadb
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: ${PORT}
+      APP_BASE_URL: ${APP_BASE_URL}
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      SMTP_FROM: ${SMTP_FROM}
+      TZ: ${TZ}
+      DIGEST_HOUR: ${DIGEST_HOUR}
+      DIGEST_EMAIL: ${DIGEST_EMAIL}
+      DAY_BEFORE_REMINDER_HOUR: ${DAY_BEFORE_REMINDER_HOUR}
+    networks:
+      - rsvp-net
+
+volumes:
+  rsvp-db-data:
+
+networks:
+  rsvp-net:
+    driver: bridge
